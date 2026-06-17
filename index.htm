@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Sepak Bola - Media Pembelajaran PJOK</title>
+    <!-- Tailwind CSS untuk Desain UI Modern -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome untuk Icon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <!-- Pustaka 3D - Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+            user-select: none;
+        }
+        /* Kustom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen overflow-hidden flex flex-col md:flex-row">
+
+    <!-- PANEL UTAMA KIRI: Simulasi 3D -->
+    <div class="relative w-full md:w-2/3 h-[50vh] md:h-screen flex-shrink-0">
+        <!-- Canvas 3D -->
+        <div id="canvas-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+        <!-- Header Informasi Overlay -->
+        <div class="absolute top-4 left-4 right-4 flex justify-between items-start pointer-events-none">
+            <div class="bg-slate-900/90 backdrop-blur-md p-4 rounded-2xl border border-slate-800 shadow-2xl pointer-events-auto max-w-xs sm:max-w-sm">
+                <div class="flex items-start gap-3">
+                    <div class="p-2.5 bg-emerald-500/20 text-emerald-400 rounded-xl shrink-0">
+                        <i class="fa-solid fa-circle-nodes text-xl"></i>
+                    </div>
+                    <div class="flex-1">
+                        <h1 class="text-md font-bold tracking-tight text-white">Media Interaktif 3D</h1>
+                        <p class="text-xs text-slate-400 mb-2">Materi: Posisi Pemain Sepak Bola</p>
+                        <!-- Informasi Pengembang Ringkas -->
+                        <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                            <div class="text-[10px] text-slate-400">
+                                <p class="font-semibold text-slate-300">Puguh Rahmad S, S.Pd.</p>
+                                <p class="text-[9px] text-slate-500">SMAN 1 Kartasura</p>
+                            </div>
+                            <button onclick="toggleDevModal(true)" class="p-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 hover:text-emerald-300 rounded-lg transition-colors text-[10px]" title="Tentang Pengembang">
+                                <i class="fa-solid fa-circle-info"></i> Info
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel Mode Belajar / Kuis -->
+            <div class="bg-slate-900/90 backdrop-blur-md p-2 rounded-2xl border border-slate-800 shadow-2xl pointer-events-auto flex gap-1">
+                <button id="btn-mode-belajar" onclick="switchMode('belajar')" class="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all bg-emerald-600 text-white shadow-lg">
+                    <i class="fa-solid fa-book-open"></i> Belajar
+                </button>
+                <button id="btn-mode-kuis" onclick="switchMode('kuis')" class="px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-gamepad"></i> Kuis Interaktif
+                </button>
+            </div>
+        </div>
+
+        <!-- Kontrol Kamera & Lapangan di Atas Canvas -->
+        <div class="absolute bottom-4 left-4 right-4 flex flex-wrap gap-2 justify-between items-center pointer-events-none">
+            <!-- Pilihan Formasi -->
+            <div class="bg-slate-900/90 backdrop-blur-md p-2 rounded-2xl border border-slate-800 shadow-xl pointer-events-auto flex items-center gap-2">
+                <span class="text-xs text-slate-400 px-2 font-medium">Formasi:</span>
+                <button onclick="changeFormation('433')" id="btn-formasi-433" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white">4-3-3</button>
+                <button onclick="changeFormation('442')" id="btn-formasi-442" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:bg-slate-800">4-4-2</button>
+                <button onclick="changeFormation('352')" id="btn-formasi-352" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:bg-slate-800">3-5-2</button>
+            </div>
+
+            <!-- Reset Kamera -->
+            <button onclick="resetCamera()" class="p-3 bg-slate-900/90 backdrop-blur-md border border-slate-800 text-slate-300 hover:text-white rounded-2xl shadow-xl pointer-events-auto transition-all hover:bg-slate-800 flex items-center gap-2 text-xs font-semibold">
+                <i class="fa-solid fa-video"></i> Reset Kamera
+            </button>
+        </div>
+
+        <!-- Instruksi Navigasi 3D -->
+        <div class="absolute bottom-20 left-4 bg-slate-900/70 backdrop-blur-sm px-3 py-1.5 rounded-lg text-[10px] text-slate-400 border border-slate-800/50 pointer-events-none hidden sm:block">
+            <i class="fa-solid fa-info-circle mr-1 text-blue-400"></i> Klik + Seret untuk memutar | Scroll untuk zoom | Klik pemain untuk info
+        </div>
+
+        <!-- Loading Screen -->
+        <div id="loading" class="absolute inset-0 bg-slate-950 flex flex-col justify-center items-center z-50 transition-opacity duration-500">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-emerald-500 border-t-transparent mb-4"></div>
+            <p class="text-slate-400 text-sm font-semibold tracking-wider">Memuat Lapangan 3D...</p>
+        </div>
+
+        <!-- Pop-up Modal Informasi Pengembang -->
+        <div id="dev-modal" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm z-55 flex items-center justify-center p-4 pointer-events-auto">
+            <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-6 shadow-2xl relative overflow-hidden animate-in fade-in zoom-in duration-200">
+                <!-- Dekorasi Latar Belakang -->
+                <div class="absolute -right-12 -top-12 w-32 h-32 bg-emerald-500/10 rounded-full blur-3xl"></div>
+                <div class="absolute -left-12 -bottom-12 w-32 h-32 bg-blue-500/10 rounded-full blur-3xl"></div>
+
+                <div class="flex justify-between items-start mb-4">
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-emerald-400"></i> Tentang Media Pembelajaran
+                    </h3>
+                    <button onclick="toggleDevModal(false)" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors">
+                        <i class="fa-solid fa-xmark text-lg"></i>
+                    </button>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="bg-slate-950/50 border border-slate-850 p-4 rounded-2xl flex items-center gap-4">
+                        <div class="w-14 h-14 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center text-2xl border border-emerald-500/20 shrink-0">
+                            <i class="fa-solid fa-user-tie"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Pengembang Utama</p>
+                            <h4 class="text-md font-bold text-white">Puguh Rahmad S, S.Pd.</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">Guru PJOK & Kreator Konten 3D</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/50 border border-slate-850 p-4 rounded-2xl flex items-center gap-4">
+                        <div class="w-14 h-14 bg-blue-500/10 text-blue-400 rounded-2xl flex items-center justify-center text-2xl border border-blue-500/20 shrink-0">
+                            <i class="fa-solid fa-school"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs text-slate-500 uppercase tracking-wider font-semibold">Instansi / Sekolah</p>
+                            <h4 class="text-md font-bold text-white">SMAN 1 Kartasura</h4>
+                            <p class="text-xs text-slate-400 mt-0.5">Dinas Pendidikan Provinsi Jawa Tengah</p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/30 p-4 rounded-2xl border border-slate-800/60 text-xs text-slate-400 leading-relaxed">
+                        <p class="mb-2"><strong class="text-slate-300">Deskripsi Aplikasi:</strong></p>
+                        <p>Aplikasi ini dirancang sebagai Media Pembelajaran Interaktif (MPI) mandiri menggunakan teknologi Web-3D (Three.js) untuk memudahkan peserta didik memahami penempatan taktis, tanggung jawab fisik, serta contoh peran pemain sepak bola modern.</p>
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <button onclick="toggleDevModal(false)" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl transition-colors">
+                        Tutup Informasi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PANEL UTAMA KANAN: Konten Materi & Kuis -->
+    <div class="w-full md:w-1/3 h-[50vh] md:h-screen bg-slate-900 border-t md:border-t-0 md:border-l border-slate-800 flex flex-col relative z-10 shadow-2xl">
+        
+        <!-- MODE BELAJAR (Default) -->
+        <div id="panel-belajar" class="flex-1 flex flex-col h-full overflow-y-auto p-6">
+            <div class="border-b border-slate-800 pb-4 mb-4">
+                <span class="text-xs font-semibold text-emerald-400 tracking-wider uppercase">Detail Posisi</span>
+                <h2 id="pos-nama" class="text-2xl font-bold text-white mt-1">Pilih Pemain 3D</h2>
+                <p id="pos-singkatan" class="text-sm text-slate-400 font-mono mt-0.5">Klik salah satu pin pemain di lapangan untuk mempelajari fungsinya.</p>
+            </div>
+
+            <!-- Konten Dinamis Posisi -->
+            <div id="pos-default-msg" class="flex-1 flex flex-col justify-center items-center text-center py-8">
+                <div class="w-16 h-16 bg-slate-800 rounded-2xl flex items-center justify-center text-slate-500 mb-4 animate-pulse">
+                    <i class="fa-solid fa-hand-pointer text-2xl"></i>
+                </div>
+                <h3 class="text-slate-300 font-semibold mb-1">Eksplorasi Posisi</h3>
+                <p class="text-xs text-slate-500 max-w-xs">Putar lapangan sepak bola 3D dan pilih salah satu pemain untuk melihat tugas utama, area kerja, dan karakteristik fisik yang dibutuhkan.</p>
+            </div>
+
+            <div id="pos-detail-content" class="hidden space-y-6">
+                <!-- Area Deskripsi -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Peran & Tanggung Jawab</h4>
+                    <p id="pos-deskripsi" class="text-sm text-slate-300 leading-relaxed bg-slate-950/40 p-4 rounded-xl border border-slate-800/60"></p>
+                </div>
+
+                <!-- Atribut Utama / Skill -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">Atribut Fisik & Teknis Utama</h4>
+                    <div id="pos-atribut" class="grid grid-cols-2 gap-2">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- Contoh Pemain Terkenal -->
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Contoh Pemain Legendaris</h4>
+                    <div class="flex items-center gap-3 bg-blue-950/20 border border-blue-900/30 p-3 rounded-xl">
+                        <div class="p-2 bg-blue-500/10 text-blue-400 rounded-lg">
+                            <i class="fa-solid fa-star"></i>
+                        </div>
+                        <span id="pos-contoh" class="text-sm font-semibold text-blue-300"></span>
+                    </div>
+                </div>
+
+                <!-- Tips PJOK -->
+                <div class="bg-emerald-950/20 border border-emerald-900/30 p-4 rounded-xl">
+                    <h5 class="text-xs font-bold text-emerald-400 uppercase tracking-wider mb-1">Tips Latihan Fisik</h5>
+                    <p id="pos-tips" class="text-xs text-emerald-300/90 leading-relaxed"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- MODE KUIS INTERAKTIF -->
+        <div id="panel-kuis" class="hidden flex-1 flex flex-col h-full overflow-y-auto p-6">
+            <div class="border-b border-slate-800 pb-4 mb-4">
+                <span class="text-xs font-semibold text-amber-400 tracking-wider uppercase">Uji Kompetensi PJOK</span>
+                <h2 class="text-2xl font-bold text-white mt-1">Kuis Taktik 3D</h2>
+                <p class="text-xs text-slate-400 mt-1">Uji pemahamanmu tentang formasi dan penempatan posisi pemain.</p>
+            </div>
+
+            <!-- TAMPILAN 1: Pengisian Identitas Siswa -->
+            <div id="kuis-identitas-screen" class="flex-1 flex flex-col justify-center py-4">
+                <div class="text-center mb-6">
+                    <div class="w-16 h-16 bg-amber-500/10 text-amber-400 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                        <i class="fa-solid fa-user-pen text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Identitas Siswa</h3>
+                    <p class="text-xs text-slate-400 mt-1">Masukkan data diri Anda sebelum memulai kuis evaluasi.</p>
+                </div>
+                <form id="form-identitas" onsubmit="saveIdentitas(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Nama Lengkap</label>
+                        <input type="text" id="siswa-nama" required class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none transition-colors" placeholder="Masukkan nama Anda...">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Kelas / Rombel</label>
+                        <input type="text" id="siswa-kelas" required class="w-full bg-slate-950 border border-slate-800 focus:border-amber-500 rounded-xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none transition-colors" placeholder="Contoh: X-PJOK-1...">
+                    </div>
+                    <button type="submit" class="w-full mt-4 py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all shadow-lg flex justify-center items-center gap-2">
+                        Simpan & Lanjut <i class="fa-solid fa-chevron-right text-xs"></i>
+                    </button>
+                </form>
+            </div>
+
+            <!-- TAMPILAN 2: Tampilan Mulai Kuis -->
+            <div id="kuis-start-screen" class="hidden flex-1 flex flex-col justify-center items-center text-center py-8">
+                <div class="w-20 h-20 bg-amber-500/10 text-amber-400 rounded-3xl flex items-center justify-center mb-4">
+                    <i class="fa-solid fa-trophy text-3xl"></i>
+                </div>
+                <h3 id="kuis-welcome-msg" class="text-lg font-bold text-white mb-2">Siap Mulai Tes Formasi?</h3>
+                <p class="text-xs text-slate-400 max-w-xs mb-6">Kamu akan diminta untuk mengidentifikasi dan mengetuk posisi pemain yang benar langsung pada model lapangan 3D.</p>
+                <div class="w-full space-y-2">
+                    <button onclick="startQuiz()" class="w-full py-3 bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold rounded-xl transition-all shadow-lg hover:scale-[1.02] flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-play"></i> Mulai Kuis Sekarang
+                    </button>
+                    <button onclick="editIdentitas()" class="w-full py-2 bg-transparent text-slate-400 hover:text-white text-xs font-semibold transition-colors">
+                        <i class="fa-solid fa-pen"></i> Ubah Identitas
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAMPILAN 3: Tampilan Berjalan Kuis -->
+            <div id="kuis-active-screen" class="hidden flex-1 flex flex-col justify-between">
+                <div>
+                    <!-- Progress & Skor -->
+                    <div class="flex justify-between items-center mb-6">
+                        <span class="text-xs font-bold bg-slate-800 px-3 py-1.5 rounded-lg text-slate-300">Pertanyaan: <span id="kuis-num">1</span>/5</span>
+                        <span class="text-xs font-bold bg-emerald-500/10 text-emerald-400 px-3 py-1.5 rounded-lg">Skor: <span id="kuis-skor">0</span></span>
+                    </div>
+
+                    <!-- Kotak Pertanyaan Utama -->
+                    <div class="bg-slate-950/60 border border-slate-800 p-5 rounded-2xl mb-6">
+                        <p class="text-xs text-slate-400 uppercase tracking-wider font-semibold mb-1">Tugas Pertanyaan:</p>
+                        <h4 class="text-lg font-bold text-white leading-snug">"Tunjukkan di mana letak posisi <span id="kuis-target-nama" class="text-amber-400 underline">...</span> pada formasi 3D di lapangan!"</h4>
+                        <p class="text-xs text-slate-400 mt-2 italic"><i class="fa-solid fa-hand-pointer mr-1 text-slate-500"></i> Ketuk pin pemain yang tepat di layar sebelah kiri.</p>
+                    </div>
+
+                    <!-- Kotak Feedback Hasil Klik -->
+                    <div id="kuis-feedback" class="hidden p-4 rounded-xl text-xs font-semibold flex items-center gap-3 transition-all">
+                        <!-- Dinamis via JS -->
+                    </div>
+                </div>
+
+                <!-- Tombol Navigasi / Selesai Kuis -->
+                <div class="pt-6 border-t border-slate-800">
+                    <button id="btn-next-quest" onclick="generateQuestion()" class="hidden w-full py-3 bg-slate-800 hover:bg-slate-700 text-white font-semibold rounded-xl transition-all flex justify-center items-center gap-2">
+                        Pertanyaan Selanjutnya <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- TAMPILAN 4: Tampilan Hasil Kuis (Sertifikat / Kartu Evaluasi) -->
+            <div id="kuis-result-screen" class="hidden flex-1 flex flex-col justify-center items-center text-center py-6">
+                <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 p-1 mb-4 flex items-center justify-center">
+                    <div class="w-full h-full bg-slate-900 rounded-full flex items-center justify-center">
+                        <i class="fa-solid fa-medal text-4xl text-amber-400"></i>
+                    </div>
+                </div>
+                <h3 class="text-xl font-bold text-white mb-1">Evaluasi Selesai!</h3>
+                <p class="text-xs text-slate-400 mb-4">Hasil kompetensi taktik sepak bola Anda:</p>
+                
+                <!-- Kartu Identitas & Hasil -->
+                <div class="bg-slate-950 border border-slate-800 p-4 rounded-2xl w-full text-left mb-6 space-y-3">
+                    <div class="flex justify-between items-center border-b border-slate-800/80 pb-2">
+                        <span class="text-[10px] font-bold text-slate-500 tracking-wider">HASIL EVALUASI PJOK</span>
+                        <i class="fa-solid fa-id-card text-amber-400"></i>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs">
+                        <div>
+                            <p class="text-slate-500">Nama Siswa:</p>
+                            <p id="res-siswa-nama" class="font-bold text-white truncate">-</p>
+                        </div>
+                        <div>
+                            <p class="text-slate-500">Kelas:</p>
+                            <p id="res-siswa-kelas" class="font-bold text-white truncate">-</p>
+                        </div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                        <span class="text-xs font-medium text-slate-400">Skor Kompetensi:</span>
+                        <div class="text-right">
+                            <span id="final-score" class="text-2xl font-black text-amber-400">100</span>
+                            <span class="text-slate-600 text-sm"> / 100</span>
+                        </div>
+                    </div>
+                    <!-- Cap Pengembang & Instansi untuk Tangkapan Layar Resmi -->
+                    <div class="pt-2 border-t border-slate-800/50 flex justify-between items-center text-[9px] text-slate-500">
+                        <span>Pengembang: Puguh Rahmad S, S.Pd.</span>
+                        <span>SMAN 1 Kartasura</span>
+                    </div>
+                </div>
+
+                <p id="kuis-evaluation-text" class="text-xs text-slate-300 max-w-xs mb-6 leading-relaxed"></p>
+
+                <div class="w-full space-y-2">
+                    <button onclick="startQuiz()" class="w-full py-3 bg-emerald-600 hover:bg-emerald-500 text-white font-bold rounded-xl transition-all flex justify-center items-center gap-2">
+                        <i class="fa-solid fa-rotate-left"></i> Ulangi Kuis
+                    </button>
+                    <button onclick="resetIdentitasAndGoBack()" class="w-full py-3 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold rounded-xl transition-all">
+                        Ganti Akun & Ulang
+                    </button>
+                    <button onclick="switchMode('belajar')" class="w-full py-2 bg-transparent hover:text-white text-slate-400 text-xs font-semibold transition-all">
+                        Kembali Belajar Materi
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script Logika Simulasi & Interaksi -->
+    <script>
+        // Fungsi untuk Buka/Tutup Modal Pengembang
+        function toggleDevModal(show) {
+            const modal = document.getElementById('dev-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // 1. DATA MATERI POSISI PEMAIN SEPAK BOLA
+        const positionsData = {
+            GK: {
+                nama: "Penjaga Gawang (Goalkeeper)",
+                singkatan: "GK",
+                deskripsi: "Pemain pertahanan terakhir dalam sepak bola yang diizinkan menggunakan tangan di area penalti sendiri. Tugas utama adalah menjaga gawang agar tidak kebobolan dan menginisiasi serangan balik cepat melalui lemparan atau tendangan jauh.",
+                atribut: ["Refleks Cepat", "Komunikasi Vokal", "Penempatan Posisi", "Kekuatan Lompatan"],
+                contoh: "Manuel Neuer, Gianluigi Buffon",
+                tips: "Latih reaksi visual menggunakan bola tenis, serta tingkatkan kekuatan otot kaki (plyometrics) untuk daya ledak melompat."
+            },
+            CB: {
+                nama: "Bek Tengah (Center Back)",
+                singkatan: "CB",
+                deskripsi: "Pilar pertahanan utama di jantung lini belakang. Bertugas menghentikan striker lawan, menghalau umpan silang udara, menyapu bola berbahaya, serta mengatur koordinasi barisan pertahanan agar tidak kecolongan.",
+                atribut: ["Intersepsi Bola", "Kekuatan Fisik", "Kemampuan Udara", "Ketenangan"],
+                contoh: "Virgil van Dijk, Sergio Ramos",
+                tips: "Tingkatkan kekuatan inti tubuh (core strength) untuk duel fisik, serta asah timing sundulan kepala saat menyambut umpan silang."
+            },
+            LB: {
+                nama: "Bek Sayap Kiri (Left Back)",
+                singkatan: "LB / LWB",
+                deskripsi: "Mengawal lini pertahanan sebelah kiri dan bertugas membantu penyerangan menyisir pinggir lapangan (overlap). Harus memiliki stamina luar biasa untuk bergerak dinamis naik dan turun sepanjang pertandingan.",
+                atribut: ["Kecepatan Lari", "Stamina Tinggi", "Umpan Silang (Crossing)", "Tekel Bersih"],
+                contoh: "Alfonso Davies, Roberto Carlos",
+                tips: "Latih kemampuan lari jarak jauh (VO2 Max) yang dipadukan dengan sprint pendek berulang (interval training)."
+            },
+            RB: {
+                nama: "Bek Sayap Kanan (Right Back)",
+                singkatan: "RB / RWB",
+                deskripsi: "Mengawal sisi pertahanan kanan sekaligus menjadi opsi serangan sayap kanan. Bertanggung jawab memblokir umpan winger lawan serta mengirimkan umpan akurat ke dalam kotak penalti lawan.",
+                atribut: ["Kecepatan Lari", "Ketahanan Fisik", "Akurasi Umpan", "Disiplin Taktis"],
+                contoh: "Trent Alexander-Arnold, Achraf Hakimi",
+                tips: "Biasakan berlatih umpan menyilang melengkung dari sudut mati setelah melakukan sprint cepat di area lapangan."
+            },
+            DMF: {
+                nama: "Gelandang Bertahan (Defensive Midfielder)",
+                singkatan: "DMF",
+                deskripsi: "Perisai pelindung lini belakang yang berada di tengah lapangan. Bertugas memutus alur serangan lawan secepat mungkin sebelum memasuki wilayah penalti, serta menyalurkan bola pertama dari bek ke lini serang.",
+                atribut: ["Membaca Permainan", "Tekel & Intersep", "Umpan Pendek Stabil", "Daya Tahan Kerja"],
+                contoh: "N'Golo Kante, Casemiro",
+                tips: "Latih kekuatan mental, kemampuan kelincahan arah (shuttle run), dan kecepatan dalam mengambil keputusan saat ditekan lawan."
+            },
+            CMF: {
+                nama: "Gelandang Tengah (Central Midfielder)",
+                singkatan: "CMF",
+                deskripsi: "Pengatur mesin permainan tim (metronom). Menghubungkan lini belakang dengan lini depan, mengatur tempo lambat atau cepatnya permainan, serta mendominasi penguasaan bola di area tengah.",
+                atribut: ["Visi Bermain", "Akurasi Umpan Jauh", "Kontrol Bola Prima", "Daya Jelajah Luas"],
+                contoh: "Luka Modric, Toni Kroos",
+                tips: "Asah akurasi umpan satu-dua sentuhan (one-two pass) serta biasakan memantau situasi sekitar (scanning) sebelum menerima bola."
+            },
+            AMF: {
+                nama: "Gelandang Serang (Attacking Midfielder)",
+                singkatan: "AMF",
+                deskripsi: "Kreator utama serangan (Playmaker) yang beroperasi tepat di belakang striker. Bertugas mengirimkan umpan terobosan cerdik yang membelah pertahanan lawan serta kerap kali melakukan tendangan spekulasi jarak jauh.",
+                atribut: ["Kreativitas Tinggi", "Umpan Terobosan", "Insting Gol", "Kelincahan Tubuh"],
+                contoh: "Kevin De Bruyne, Zinedine Zidane",
+                tips: "Sering melatih variasi tendangan pisang atau tendangan jarak jauh (shooting) dari luar kotak penalti menggunakan kedua kaki."
+            },
+            LW: {
+                nama: "Penyerang Sayap Kiri (Left Winger)",
+                singkatan: "LW",
+                deskripsi: "Pemain sayap dengan kecepatan kilat dan kemampuan dribel menawan di sisi kiri pertahanan lawan. Bertugas menusuk masuk ke pertahanan tengah untuk langsung menembak atau mengirimkan asis matang.",
+                atribut: ["Dribel Bola Cepat", "Kelincahan Maksimal", "Akurasi Tembakan", "Akselerasi"],
+                contoh: "Neymar Jr, Cristiano Ronaldo (Muda)",
+                tips: "Latih kelincahan kaki melewati rintangan cone (cone drills) dengan kecepatan tinggi untuk mengelabui lawan satu lawan satu."
+            },
+            RW: {
+                nama: "Penyerang Sayap Kanan (Right Winger)",
+                singkatan: "RW",
+                deskripsi: "Pemain penyerang sayap kanan yang bertugas membongkar pertahanan sisi kiri lawan. Memiliki kecenderungan melakukan gocekan menusuk ke dalam kotak penalti (cut-inside) menggunakan kaki dominan yang berlawanan.",
+                atribut: ["Dribel Menusuk", "Kecepatan Agresif", "Crossing Presisi", "Penyelesaian Akhir"],
+                contoh: "Lionel Messi, Mohamed Salah",
+                tips: "Latih kekuatan otot paha dengan squat serta latihan gerakan mengecoh berbelok tajam tanpa kehilangan keseimbangan bola."
+            },
+            ST: {
+                nama: "Penyerang Tengah (Striker / Center Forward)",
+                singkatan: "ST / CF",
+                deskripsi: "Ujung tombak utama tim yang bertugas menyelesaikan peluang menjadi gol. Harus memiliki insting penempatan posisi yang tajam, fisik yang kokoh untuk menahan bola, serta ketepatan tembakan tanpa ragu.",
+                atribut: ["Insting Pembunuh", "Penyelesaian Akhir", "Kekuatan Fisik", "Penempatan Diri"],
+                contoh: "Erling Haaland, Robert Lewandowski",
+                tips: "Latih reaksi instan menyambar bola rebound di area gawang, serta perkuat latihan kekuatan tubuh bagian atas (push up/pull up)."
+            }
+        };
+
+        // 2. FORMASI TAKTIK (Koordinasi X dan Z Lapangan)
+        const formations = {
+            '433': [
+                { pos: 'GK', x: 0, z: -40, label: 'GK' },
+                { pos: 'LB', x: -28, z: -20, label: 'LB' },
+                { pos: 'CB', x: -10, z: -25, label: 'LCB' },
+                { pos: 'CB', x: 10, z: -25, label: 'RCB' },
+                { pos: 'RB', x: 28, z: -20, label: 'RB' },
+                { pos: 'DMF', x: 0, z: -8, label: 'DMF' },
+                { pos: 'CMF', x: -13, z: 5, label: 'LCM' },
+                { pos: 'CMF', x: 13, z: 5, label: 'RCM' },
+                { pos: 'LW', x: -26, z: 28, label: 'LW' },
+                { pos: 'ST', x: 0, z: 32, label: 'ST' },
+                { pos: 'RW', x: 26, z: 28, label: 'RW' }
+            ],
+            '442': [
+                { pos: 'GK', x: 0, z: -40, label: 'GK' },
+                { pos: 'LB', x: -28, z: -20, label: 'LB' },
+                { pos: 'CB', x: -10, z: -25, label: 'LCB' },
+                { pos: 'CB', x: 10, z: -25, label: 'RCB' },
+                { pos: 'RB', x: 28, z: -20, label: 'RB' },
+                { pos: 'CMF', x: -18, z: 0, label: 'LM' },
+                { pos: 'DMF', x: -7, z: -3, label: 'LDM' },
+                { pos: 'CMF', x: 7, z: -3, label: 'RCM' },
+                { pos: 'AMF', x: 18, z: 0, label: 'RM' },
+                { pos: 'ST', x: -10, z: 28, label: 'LS' },
+                { pos: 'ST', x: 10, z: 28, label: 'RS' }
+            ],
+            '352': [
+                { pos: 'GK', x: 0, z: -40, label: 'GK' },
+                { pos: 'CB', x: -16, z: -24, label: 'LCB' },
+                { pos: 'CB', x: 0, z: -26, label: 'CB' },
+                { pos: 'CB', x: 16, z: -24, label: 'RCB' },
+                { pos: 'LB', x: -28, z: -5, label: 'LWB' },
+                { pos: 'DMF', x: 0, z: -10, label: 'DMF' },
+                { pos: 'RB', x: 28, z: -5, label: 'RWB' },
+                { pos: 'CMF', x: -11, z: 4, label: 'LCM' },
+                { pos: 'CMF', x: 11, z: 4, label: 'RCM' },
+                { pos: 'ST', x: -10, z: 28, label: 'LS' },
+                { pos: 'ST', x: 10, z: 28, label: 'RS' }
+            ]
+        };
+
+        // 3. VARIABEL GLOBAL THREE.JS & STATE
+        let scene, camera, renderer, controls;
+        let playersGroup;
+        let playerMeshes = [];
+        let raycaster, mouse;
+        let activeFormation = '433';
+        let currentMode = 'belajar'; // 'belajar' atau 'kuis'
+        let currentSelectedPlayer = null;
+
+        // Identitas Siswa State
+        let siswaNama = "";
+        let siswaKelas = "";
+
+        // Kuis State
+        let quizActive = false;
+        let quizQuestions = [];
+        let quizCurrentIndex = 0;
+        let quizScore = 0;
+        let quizTargetPos = "";
+        let quizAnswered = false;
+
+        // Inisialisasi saat Halaman Dimuat
+        window.onload = function() {
+            init3D();
+            setupUIEvents();
+            
+            // Hilangkan Loading Screen setelah 3D siap
+            setTimeout(() => {
+                const loading = document.getElementById('loading');
+                loading.style.opacity = '0';
+                setTimeout(() => loading.style.display = 'none', 500);
+            }, 1000);
+        };
+
+        // 4. SETUP UTAMA ENGINE 3D (THREE.JS)
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            const width = container.clientWidth;
+            const height = container.clientHeight;
+
+            // Scene
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0f1d); // Latar gelap modern
+            scene.fog = new THREE.FogExp2(0x0a0f1d, 0.007);
+
+            // Kamera
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+            camera.position.set(0, 65, 85); // Sudut pandang taktis isometris
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Kontrol Orbit (Kamera Putar/Zoom)
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2.1; // Jangan biarkan kamera masuk ke bawah lapangan
+            controls.minDistance = 20;
+            controls.maxDistance = 150;
+            controls.target.set(0, 0, 0);
+
+            // Pencahayaan
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(20, 80, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 150;
+            const d = 50;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // Tambahkan Cahaya Neon Biru yang Keren di Sisi Lapangan
+            const blueLight = new THREE.PointLight(0x3b82f6, 1.5, 100);
+            blueLight.position.set(-40, 5, 0);
+            scene.add(blueLight);
+
+            const emeraldLight = new THREE.PointLight(0x10b981, 1.5, 100);
+            emeraldLight.position.set(40, 5, 0);
+            scene.add(emeraldLight);
+
+            // Buat Lapangan & Pemain
+            createFootballField();
+            playersGroup = new THREE.Group();
+            scene.add(playersGroup);
+            spawnPlayers();
+
+            // Raycaster untuk Klik Deteksi Pemain
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+
+            // Event Listeners
+            window.addEventListener('resize', onWindowResize);
+            container.addEventListener('pointerdown', onPointerDown);
+
+            // Jalankan Loop Animasi
+            animate();
+        }
+
+        // 5. MEMBUAT MODEL LAPANGAN SEPAK BOLA 3D
+        function createFootballField() {
+            const fieldWidth = 70;
+            const fieldHeight = 110;
+
+            // Rumput Lapangan (Dasar)
+            const fieldGeo = new THREE.PlaneGeometry(fieldWidth, fieldHeight);
+            
+            // Programmatically buat tekstur bergaris khas lapangan bola
+            const canvasTexture = document.createElement('canvas');
+            canvasTexture.width = 512;
+            canvasTexture.height = 1024;
+            const ctx = canvasTexture.getContext('2d');
+            
+            // Warnai Rumput Dasar Hijau Tua Gelap
+            ctx.fillStyle = '#0f1f15';
+            ctx.fillRect(0, 0, 512, 1024);
+            
+            // Beri efek garis-garis hijau muda taktis
+            ctx.fillStyle = '#14291c';
+            const stripes = 12;
+            const stripeH = 1024 / stripes;
+            for(let i=0; i < stripes; i+=2) {
+                ctx.fillRect(0, i * stripeH, 512, stripeH);
+            }
+
+            const fieldTex = new THREE.CanvasTexture(canvasTexture);
+            const fieldMat = new THREE.MeshStandardMaterial({ 
+                map: fieldTex, 
+                roughness: 0.8,
+                metalness: 0.1
+            });
+            
+            const field = new THREE.Mesh(fieldGeo, fieldMat);
+            field.rotation.x = -Math.PI / 2;
+            field.receiveShadow = true;
+            scene.add(field);
+
+            // Menggambar Garis Lapangan (Garis Putih Hologram)
+            const lineMat = new THREE.LineBasicMaterial({ color: 0x10b981, linewidth: 2 }); // Warna neon hijau muda
+            const createLine = (pointsArr) => {
+                const geo = new THREE.BufferGeometry().setFromPoints(pointsArr);
+                const line = new THREE.Line(geo, lineMat);
+                line.position.y = 0.05; // Sedikit di atas rumput
+                scene.add(line);
+            };
+
+            const hw = fieldWidth / 2;
+            const hh = fieldHeight / 2;
+
+            // Garis Luar Lapangan
+            createLine([
+                new THREE.Vector3(-hw, 0, -hh),
+                new THREE.Vector3(hw, 0, -hh),
+                new THREE.Vector3(hw, 0, hh),
+                new THREE.Vector3(-hw, 0, hh),
+                new THREE.Vector3(-hw, 0, -hh)
+            ]);
+
+            // Garis Tengah & Lingkaran Tengah
+            createLine([new THREE.Vector3(-hw, 0, 0), new THREE.Vector3(hw, 0, 0)]);
+
+            const circlePoints = [];
+            const radius = 9.15;
+            for (let i = 0; i <= 64; i++) {
+                const theta = (i / 64) * Math.PI * 2;
+                circlePoints.push(new THREE.Vector3(Math.cos(theta) * radius, 0, Math.sin(theta) * radius));
+            }
+            createLine(circlePoints);
+
+            // Kotak Penalti Atas
+            createLine([
+                new THREE.Vector3(-20.15, 0, hh),
+                new THREE.Vector3(-20.15, 0, hh - 16.5),
+                new THREE.Vector3(20.15, 0, hh - 16.5),
+                new THREE.Vector3(20.15, 0, hh)
+            ]);
+
+            // Kotak Penalti Bawah
+            createLine([
+                new THREE.Vector3(-20.15, 0, -hh),
+                new THREE.Vector3(-20.15, 0, -(hh - 16.5)),
+                new THREE.Vector3(20.15, 0, -(hh - 16.5)),
+                new THREE.Vector3(20.15, 0, -hh)
+            ]);
+
+            // Model Gawang Sederhana (3D)
+            const goalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.5 });
+            const createGoal = (zPos, rotationY) => {
+                const goalGroup = new THREE.Group();
+                const poleGeo = new THREE.CylinderGeometry(0.2, 0.2, 5, 8);
+                const crossGeo = new THREE.CylinderGeometry(0.2, 0.2, 7.32, 8);
+
+                const leftPole = new THREE.Mesh(poleGeo, goalMat);
+                leftPole.position.set(-3.66, 2.5, 0);
+                leftPole.castShadow = true;
+                goalGroup.add(leftPole);
+
+                const rightPole = new THREE.Mesh(poleGeo, goalMat);
+                rightPole.position.set(3.66, 2.5, 0);
+                rightPole.castShadow = true;
+                goalGroup.add(rightPole);
+
+                const crossbar = new THREE.Mesh(crossGeo, goalMat);
+                crossbar.rotation.z = Math.PI / 2;
+                crossbar.position.set(0, 5, 0);
+                crossbar.castShadow = true;
+                goalGroup.add(crossbar);
+
+                goalGroup.position.set(0, 0, zPos);
+                goalGroup.rotation.y = rotationY;
+                scene.add(goalGroup);
+            };
+
+            createGoal(hh, 0);
+            createGoal(-hh, Math.PI);
+        }
+
+        // 6. MENEMPATKAN PIN PEMAIN BERBENTUK 3D TAKTIS ELEGAN
+        function spawnPlayers() {
+            // Bersihkan pemain lama terlebih dahulu
+            while (playersGroup.children.length > 0) {
+                playersGroup.remove(playersGroup.children[0]);
+            }
+            playerMeshes = [];
+
+            const currentData = formations[activeFormation];
+
+            currentData.forEach((player) => {
+                const pGroup = new THREE.Group();
+                pGroup.position.set(player.x, 0, player.z);
+
+                // Alas Pin Berpendar (Neon Ring)
+                const ringGeo = new THREE.RingGeometry(1.8, 2.2, 32);
+                const ringMat = new THREE.MeshBasicMaterial({ 
+                    color: player.pos === 'GK' ? 0xf59e0b : 0x3b82f6, // Oranye untuk GK, Biru untuk Pemain Lapangan
+                    side: THREE.DoubleSide 
+                });
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.rotation.x = -Math.PI / 2;
+                ring.position.y = 0.1;
+                pGroup.add(ring);
+
+                // Badan Pemain Utama (Sleek Stylized Cone)
+                const bodyGeo = new THREE.ConeGeometry(1.3, 3.5, 6);
+                const bodyMat = new THREE.MeshStandardMaterial({
+                    color: player.pos === 'GK' ? 0xd97706 : 0x2563eb,
+                    roughness: 0.3,
+                    metalness: 0.8,
+                    flatShading: true
+                });
+                const body = new THREE.Mesh(bodyGeo, bodyMat);
+                body.position.y = 1.75;
+                body.castShadow = true;
+                pGroup.add(body);
+
+                // Kepala Pemain (Sphere)
+                const headGeo = new THREE.SphereGeometry(0.8, 16, 16);
+                const headMat = new THREE.MeshStandardMaterial({
+                    color: 0xe2e8f0,
+                    roughness: 0.4
+                });
+                const head = new THREE.Mesh(headGeo, headMat);
+                head.position.y = 3.8;
+                head.castShadow = true;
+                pGroup.add(head);
+
+                // Simpan meta data taktis dalam objek mesh 3D
+                pGroup.userData = {
+                    pos: player.pos,
+                    label: player.label,
+                    targetX: player.x,
+                    targetZ: player.z,
+                    originalColor: player.pos === 'GK' ? 0xd97706 : 0x2563eb,
+                    originalRingColor: player.pos === 'GK' ? 0xf59e0b : 0x3b82f6,
+                    bodyMesh: body,
+                    ringMesh: ring
+                };
+
+                playersGroup.add(pGroup);
+                playerMeshes.push(pGroup);
+            });
+        }
+
+        // 7. ANIMASI TRANSISI FORMASI & ROTASI LOOP
+        function animate() {
+            requestAnimationFrame(animate);
+
+            // Animasi Perpindahan Posisi Pemain (Interpolasi Halus / Lerp)
+            playerMeshes.forEach(p => {
+                p.position.x += (p.userData.targetX - p.position.x) * 0.08;
+                p.position.z += (p.userData.targetZ - p.position.z) * 0.08;
+
+                // Animasi Hover Mengambang Lembut
+                const time = Date.now() * 0.003;
+                p.userData.bodyMesh.position.y = 1.75 + Math.sin(time + p.position.x) * 0.15;
+            });
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Tangani Responsif Layar
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        // 8. LOGIKA SELEKSI PEMAIN (RAYCASTING CLICK)
+        function onPointerDown(event) {
+            // Hindari klik pemicu saat menyeret kamera
+            const container = document.getElementById('canvas-container');
+            const rect = renderer.domElement.getBoundingClientRect();
+            
+            mouse.x = ((event.clientX - rect.left) / container.clientWidth) * 2 - 1;
+            mouse.y = -((event.clientY - rect.top) / container.clientHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            
+            // Dapatkan semua objek anak grup pemain untuk dideteksi
+            const intersects = raycaster.intersectObjects(playersGroup.children, true);
+
+            if (intersects.length > 0) {
+                // Temukan grup induk objek pemain
+                let selectedGroup = intersects[0].object;
+                while (selectedGroup.parent && selectedGroup.parent !== playersGroup) {
+                    selectedGroup = selectedGroup.parent;
+                }
+                
+                selectPlayer(selectedGroup);
+            }
+        }
+
+        // Aksi Saat Pemain Dipilih
+        function selectPlayer(playerGroup) {
+            // Kembalikan warna pemain sebelumnya yang disorot
+            playerMeshes.forEach(p => {
+                p.userData.bodyMesh.material.color.setHex(p.userData.originalColor);
+                p.userData.ringMesh.material.color.setHex(p.userData.originalRingColor);
+            });
+
+            // Beri warna highlight (Emas Menyala) pada pemain terpilih
+            playerGroup.userData.bodyMesh.material.color.setHex(0xfacc15);
+            playerGroup.userData.ringMesh.material.color.setHex(0xfef08a);
+
+            currentSelectedPlayer = playerGroup;
+            const posCode = playerGroup.userData.pos;
+
+            if (currentMode === 'belajar') {
+                displayPlayerDetails(posCode);
+            } else if (currentMode === 'kuis' && quizActive) {
+                checkQuizAnswer(posCode, playerGroup);
+            }
+
+            // Dekatkan kamera secara mulus ke posisi pemain terpilih
+            const targetCamX = playerGroup.position.x;
+            const targetCamZ = playerGroup.position.z + 25;
+            
+            // Transisi posisi kamera menggunakan Tween sederhana
+            let steps = 0;
+            const maxSteps = 20;
+            function smoothMove() {
+                if (steps < maxSteps) {
+                    camera.position.x += (targetCamX - camera.position.x) * 0.15;
+                    camera.position.z += (targetCamZ - camera.position.z) * 0.15;
+                    controls.target.copy(playerGroup.position);
+                    steps++;
+                    requestAnimationFrame(smoothMove);
+                }
+            }
+            smoothMove();
+        }
+
+        // Tampilkan Info Posisi di Sidebar Kanan
+        function displayPlayerDetails(posCode) {
+            const data = positionsData[posCode];
+            if (!data) return;
+
+            document.getElementById('pos-default-msg').classList.add('hidden');
+            document.getElementById('pos-detail-content').classList.remove('hidden');
+
+            document.getElementById('pos-nama').innerText = data.nama;
+            document.getElementById('pos-singkatan').innerText = `KODE TAKTIS: ${data.singkatan}`;
+            document.getElementById('pos-deskripsi').innerText = data.deskripsi;
+            document.getElementById('pos-contoh').innerText = data.contoh;
+            document.getElementById('pos-tips').innerText = data.tips;
+
+            // Generate badge Atribut Fisik/Teknis
+            const attrContainer = document.getElementById('pos-atribut');
+            attrContainer.innerHTML = '';
+            data.atribut.forEach(attr => {
+                const badge = document.createElement('div');
+                badge.className = 'bg-slate-800 text-slate-300 text-xs px-3 py-2 rounded-lg border border-slate-700/50 flex items-center gap-2';
+                badge.innerHTML = `<i class="fa-solid fa-chevron-right text-[10px] text-blue-400"></i> <span>${attr}</span>`;
+                attrContainer.appendChild(badge);
+            });
+        }
+
+        // 9. LOGIKA KONTROL UI & UBAH FORMASI DINAMIS
+        function changeFormation(formKey) {
+            if (quizActive) return; // Kunci ganti formasi saat kuis berlangsung
+
+            activeFormation = formKey;
+            
+            // Update styling tombol aktif
+            ['433', '442', '352'].forEach(key => {
+                const btn = document.getElementById(`btn-formasi-${key}`);
+                if (key === formKey) {
+                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-blue-600 text-white";
+                } else {
+                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold transition-all text-slate-400 hover:bg-slate-800";
+                }
+            });
+
+            // Re-map target koordinat pemain (tanpa spawn ulang agar transisi animasi bekerja)
+            const targetCoords = formations[formKey];
+            
+            for (let i = 0; i < playerMeshes.length; i++) {
+                if (targetCoords[i]) {
+                    playerMeshes[i].userData.pos = targetCoords[i].pos;
+                    playerMeshes[i].userData.label = targetCoords[i].label;
+                    playerMeshes[i].userData.targetX = targetCoords[i].x;
+                    playerMeshes[i].userData.targetZ = targetCoords[i].z;
+                }
+            }
+
+            // Jika sedang menyorot pemain, update deskripsi otomatis pasca-formasi bergeser
+            if (currentSelectedPlayer) {
+                displayPlayerDetails(currentSelectedPlayer.userData.pos);
+            }
+        }
+
+        function resetCamera() {
+            camera.position.set(0, 65, 85);
+            controls.target.set(0, 0, 0);
+            controls.update();
+        }
+
+        // Alih Mode Antara Belajar dan Kuis
+        function switchMode(mode) {
+            currentMode = mode;
+            
+            const btnBelajar = document.getElementById('btn-mode-belajar');
+            const btnKuis = document.getElementById('btn-mode-kuis');
+            const panelBelajar = document.getElementById('panel-belajar');
+            const panelKuis = document.getElementById('panel-kuis');
+
+            // Reset Sorotan warna pemain
+            playerMeshes.forEach(p => {
+                p.userData.bodyMesh.material.color.setHex(p.userData.originalColor);
+                p.userData.ringMesh.material.color.setHex(p.userData.originalRingColor);
+            });
+
+            if (mode === 'belajar') {
+                quizActive = false;
+                btnBelajar.className = "px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all bg-emerald-600 text-white shadow-lg";
+                btnKuis.className = "px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all text-slate-400 hover:text-white";
+                panelBelajar.classList.remove('hidden');
+                panelKuis.classList.add('hidden');
+            } else {
+                btnKuis.className = "px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all bg-amber-500 text-slate-950 shadow-lg";
+                btnBelajar.className = "px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all text-slate-400 hover:text-white";
+                panelBelajar.classList.add('hidden');
+                panelKuis.classList.remove('hidden');
+                
+                // Menentukan alur layar kuis berdasar ada-tidaknya identitas siswa
+                if (siswaNama && siswaKelas) {
+                    document.getElementById('kuis-identitas-screen').classList.add('hidden');
+                    document.getElementById('kuis-start-screen').classList.remove('hidden');
+                } else {
+                    document.getElementById('kuis-identitas-screen').classList.remove('hidden');
+                    document.getElementById('kuis-start-screen').classList.add('hidden');
+                }
+                document.getElementById('kuis-active-screen').classList.add('hidden');
+                document.getElementById('kuis-result-screen').classList.add('hidden');
+            }
+        }
+
+        // 10. SYSTEM IDENTITAS SISWA & KUIS INTERAKTIF
+        function saveIdentitas(event) {
+            event.preventDefault();
+            const inputNama = document.getElementById('siswa-nama').value.trim();
+            const inputKelas = document.getElementById('siswa-kelas').value.trim();
+
+            if (inputNama && inputKelas) {
+                siswaNama = inputNama;
+                siswaKelas = inputKelas;
+
+                // Update teks penyambutan di layar mulai kuis
+                document.getElementById('kuis-welcome-msg').innerHTML = `Halo, <span class="text-amber-400">${siswaNama}</span> (${siswaKelas})!<br>Siap Mulai Tes Formasi?`;
+
+                // Transisi dari form ke layar start
+                document.getElementById('kuis-identitas-screen').classList.add('hidden');
+                document.getElementById('kuis-start-screen').classList.remove('hidden');
+            }
+        }
+
+        function editIdentitas() {
+            document.getElementById('kuis-start-screen').classList.add('hidden');
+            document.getElementById('kuis-identitas-screen').classList.remove('hidden');
+        }
+
+        function resetIdentitasAndGoBack() {
+            siswaNama = "";
+            siswaKelas = "";
+            document.getElementById('siswa-nama').value = "";
+            document.getElementById('siswa-kelas').value = "";
+            
+            document.getElementById('kuis-result-screen').classList.add('hidden');
+            document.getElementById('kuis-identitas-screen').classList.remove('hidden');
+        }
+
+        // Memulai Gameplay Kuis
+        function startQuiz() {
+            quizActive = true;
+            quizScore = 0;
+            quizCurrentIndex = 0;
+            quizQuestions = [];
+
+            // Acak & ambil 5 posisi unik dari database untuk kuis
+            const allKeys = Object.keys(positionsData);
+            const shuffled = allKeys.sort(() => 0.5 - Math.random());
+            quizQuestions = shuffled.slice(0, 5); // Ambil 5 pertanyaan random
+
+            document.getElementById('kuis-start-screen').classList.add('hidden');
+            document.getElementById('kuis-result-screen').classList.add('hidden');
+            document.getElementById('kuis-active-screen').classList.remove('hidden');
+            
+            document.getElementById('kuis-skor').innerText = "0";
+
+            generateQuestion();
+        }
+
+        function generateQuestion() {
+            document.getElementById('btn-next-quest').classList.add('hidden');
+            document.getElementById('kuis-feedback').classList.add('hidden');
+
+            // Reset warna highlight pemain untuk pertanyaan baru
+            playerMeshes.forEach(p => {
+                p.userData.bodyMesh.material.color.setHex(p.userData.originalColor);
+                p.userData.ringMesh.material.color.setHex(p.userData.originalRingColor);
+            });
+
+            if (quizCurrentIndex >= 5) {
+                endQuiz();
+                return;
+            }
+
+            quizTargetPos = quizQuestions[quizCurrentIndex];
+            const targetDetails = positionsData[quizTargetPos];
+
+            // Tampilkan nomor soal & nama target
+            document.getElementById('kuis-num').innerText = quizCurrentIndex + 1;
+            document.getElementById('kuis-target-nama').innerText = targetDetails.nama;
+
+            // Kunci interaktivitas agar pengguna harus mengklik
+            quizAnswered = false;
+        }
+
+        function checkQuizAnswer(selectedPosCode, playerGroup) {
+            if (quizAnswered) return; // Cegah double klik setelah menjawab
+            quizAnswered = true;
+
+            const feedback = document.getElementById('kuis-feedback');
+            feedback.classList.remove('hidden');
+
+            if (selectedPosCode === quizTargetPos) {
+                // Jawaban Benar
+                quizScore += 20;
+                document.getElementById('kuis-skor').innerText = quizScore;
+                
+                feedback.className = "p-4 rounded-xl text-xs font-semibold flex items-center gap-3 transition-all bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                feedback.innerHTML = `<i class="fa-solid fa-circle-check text-lg"></i> <div><p class="font-bold">Jawaban Anda Benar!</p><p class="text-[10px] text-emerald-300">Hebat, koordinasi posisi taktik Anda sangat tajam.</p></div>`;
+
+                // Beri efek warna hijau menyala pada pin yang benar
+                playerGroup.userData.bodyMesh.material.color.setHex(0x10b981);
+                playerGroup.userData.ringMesh.material.color.setHex(0x34d399);
+            } else {
+                // Jawaban Salah
+                feedback.className = "p-4 rounded-xl text-xs font-semibold flex items-center gap-3 transition-all bg-red-500/10 text-red-400 border border-red-500/20";
+                
+                const correctRealName = positionsData[quizTargetPos].nama;
+                feedback.innerHTML = `<i class="fa-solid fa-circle-xmark text-lg"></i> <div><p class="font-bold">Kurang Tepat!</p><p class="text-[10px] text-red-300">Itu adalah posisi ${positionsData[selectedPosCode].nama}. Posisi ${correctRealName} berada di area yang lain.</p></div>`;
+
+                // Merahkan yang salah
+                playerGroup.userData.bodyMesh.material.color.setHex(0xef4444);
+                playerGroup.userData.ringMesh.material.color.setHex(0xfca5a5);
+
+                // Hijaukan pemain yang benar agar siswa belajar dari kesalahan
+                playerMeshes.forEach(p => {
+                    if (p.userData.pos === quizTargetPos) {
+                        p.userData.bodyMesh.material.color.setHex(0x10b981);
+                        p.userData.ringMesh.material.color.setHex(0x34d399);
+                    }
+                });
+            }
+
+            // Tampilkan tombol untuk maju ke soal berikutnya
+            quizCurrentIndex++;
+            document.getElementById('btn-next-quest').classList.remove('hidden');
+            if (quizCurrentIndex >= 5) {
+                document.getElementById('btn-next-quest').innerHTML = `Lihat Hasil Evaluasi <i class="fa-solid fa-medal ml-1"></i>`;
+            } else {
+                document.getElementById('btn-next-quest').innerHTML = `Pertanyaan Selanjutnya <i class="fa-solid fa-arrow-right"></i>`;
+            }
+        }
+
+        function endQuiz() {
+            quizActive = false;
+            document.getElementById('kuis-active-screen').classList.add('hidden');
+            document.getElementById('kuis-result-screen').classList.remove('hidden');
+
+            // Render identitas siswa di kartu hasil akhir kuis
+            document.getElementById('res-siswa-nama').innerText = siswaNama;
+            document.getElementById('res-siswa-kelas').innerText = siswaKelas;
+            document.getElementById('final-score').innerText = quizScore;
+
+            // Berikan deskripsi evaluasi edukatif berbasis skor (Standard PJOK)
+            const evalText = document.getElementById('kuis-evaluation-text');
+            if (quizScore === 100) {
+                evalText.innerText = "Sempurna! Anda memiliki pemahaman taktik penempatan posisi pemain sepak bola tingkat lanjut layaknya seorang pelatih profesional!";
+            } else if (quizScore >= 60) {
+                evalText.innerText = "Bagus sekali! Pemahaman formasi sepak bola Anda sudah melampaui rata-rata. Pertahankan minat belajarmu terhadap materi PJOK ini!";
+            } else {
+                evalText.innerText = "Ayo tingkatkan lagi! Silakan pelajari kembali peran masing-masing pemain di Mode Belajar dan coba kuisnya kembali.";
+            }
+        }
+
+        // Pengikatan Element Event non-fungsional via inline
+        function setupUIEvents() {
+            // Placeholder untuk pengembangan di masa depan
+        }
+    </script>
+</body>
+</html>
